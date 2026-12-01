@@ -169,9 +169,16 @@ def run_preflight(order, holdings, config):
     # ── Hard limit: order size ─────────────────────────────────────────────
     min_order = limits.get("min_order_dollars", 5000)
     max_order = limits.get("max_order_dollars", 50000)
-    if dollars < min_order:
+    # A SELL that closes out the whole remaining position is allowed below the
+    # minimum order size (otherwise a small residual could never be exited).
+    held_value = positions.get(ticker, {}).get("market_value", 0) if action == "SELL" else 0
+    is_full_exit = held_value > 0 and dollars >= held_value - 0.01
+    if dollars < min_order and not is_full_exit:
         result.reject(f"ORDER_TOO_SMALL: ${dollars:,.0f} is below minimum ${min_order:,.0f}")
         return result
+    if is_full_exit and dollars < min_order:
+        result.warn(f"Full exit of {ticker}: ${dollars:,.0f} closes the whole remaining position; "
+                    f"the ${min_order:,.0f} minimum order size is waived for a full exit")
     if dollars > max_order:
         result.reject(f"ORDER_TOO_LARGE: ${dollars:,.0f} exceeds maximum ${max_order:,.0f}")
         return result

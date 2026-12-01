@@ -754,9 +754,12 @@ def main():
                         help="Run issues even if their issue_id was already processed in an earlier run "
                              "(default: skip them, so re-running the same issues file cannot repeat orders)")
     parser.add_argument("--defect-rate", type=float, default=None,
-                        help="Chance a generated form gets a deliberately planted defect (default 0.20, or "
-                             "ORBIT_DEFECT_RATE). Use 0 to see only the image model's natural mistakes")
+                        help="Chance a generated form gets a deliberately planted defect. Default 0 (none: only "
+                             "the image model's natural mistakes), or ORBIT_DEFECT_RATE. Use e.g. 0.20 to turn "
+                             "planted defects back on as a reviewer test")
     args = parser.parse_args()
+    if args.defect_rate is None:
+        args.defect_rate = float(os.environ.get("ORBIT_DEFECT_RATE", "0") or 0)
 
     print("=" * 60)
     print(" 🌀 Orbit — Customer Service Agent | Obsidian Capital")

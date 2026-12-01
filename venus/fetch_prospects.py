@@ -28,6 +28,10 @@ OUT_FILE     = os.path.join(SCRIPT_DIR, "venus_prospects_latest.json")
 OUTBOX_DIR   = os.path.join(SCRIPT_DIR, "venus_outbox")
 
 TODAY = date.today().isoformat()
+# A game hook needs lead time: an invitation sent today for a game tonight (or tomorrow) is not
+# realistic, and the pipeline's later weeks are scheduled around the game date.
+MIN_LEAD_DAYS = int(os.environ.get("VENUS_MIN_LEAD_DAYS", "3"))
+EARLIEST_GAME = (date.today() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
 
 # Per-league config: schedule file, the CRM field holding the FA's team code
 # for that league, and the interest tag crm_advisors.json uses for fans of it.
@@ -71,14 +75,14 @@ def load_league_schedules():
 
 
 def get_upcoming_games(team_code, schedules, days_ahead=30):
-    """Return next N home games for a team within the next 30 days."""
+    """Return home/away games for a team from MIN_LEAD_DAYS from today through the next 30 days."""
     team_sched = schedules.get(team_code, [])
     cutoff = (date.today() + timedelta(days=days_ahead)).isoformat()
 
     upcoming = [
         g for g in team_sched
         if not g["played"]
-        and g["date"] >= TODAY
+        and g["date"] >= EARLIEST_GAME
         and g["date"] <= cutoff
     ]
     home_games   = [g for g in upcoming if g["home"]][:5]

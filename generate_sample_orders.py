@@ -15,6 +15,7 @@ Usage:
 """
 
 import json
+import math
 import os
 import re
 import random
@@ -115,8 +116,10 @@ def size_sell_amount(ticker, amount, order_range):
     if mv <= 0:
         return amount
     if mv <= hi:
-        if mv - amount < lo:
-            return int(min(hi, max(lo, -(-mv // 100) * 100)))
+        if mv - amount < lo or amount >= mv:
+            # full exit: exactly the position value (up to the next cent). neptune.py waives the
+            # minimum order size for a full exit and caps the sale at the position value.
+            return round(math.ceil(mv * 100) / 100, 2)
         return amount
     if mv - amount < lo:
         return int(max(lo, ((mv - lo) // 100) * 100))

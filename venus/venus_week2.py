@@ -1032,7 +1032,7 @@ def run(dry_run=False, verbose=False):
             )
             print(f"   🎯 Activity: {activity} @ {venue.get('name', 'TBD')}"
                   + (f"  (+{len(alt_options)} more live hook{'s' if len(alt_options) > 1 else ''})" if alt_options else ""))
-            print(f"      Close modifier: +{close_mod*100:.0f}%")
+            print(f"      Close modifier: {close_mod*100:+.0f}%")
             for _a, _v in [(activity, venue)] + [(a, v) for a, v, _c in alt_options]:
                 g = (_v or {}).get("game")
                 if g:
