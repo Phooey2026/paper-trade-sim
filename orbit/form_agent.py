@@ -377,18 +377,102 @@ def retry_text(findings):
             + " ".join(lines))
 
 
+_BEN_LABEL_RE = re.compile(r"^(?:Primary|Contingent) Beneficiar(?:y|ies)(?:\s*#(\d+))?\s*-\s*(.+)$")
+
+
+def _section_title(f):
+    """Full section title; the grouping key."""
+    return f["section"].split("  ", 1)[-1].strip()
+
+
+def _section_short(f):
+    """'2.  PRIMARY BENEFICIARIES  (percentages must total 100%)' -> 'PRIMARY BENEFICIARIES'."""
+    parts = [x.strip() for x in f["section"].split("  ") if x.strip()]
+    if parts and re.match(r"^\d+\.$", parts[0]):
+        parts = parts[1:]
+    return parts[0] if parts else f["section"]
+
+
+def _printed(f):
+    """
+    (label as it is PRINTED on the page, table row number or None).
+    The template's internal labels are 'Primary Beneficiary #1 - Full Legal Name' and
+    'Primary Beneficiaries - TOTAL percent', but the page only prints 'Full Legal Name' and 'TOTAL'
+    in each row. Telling the image model to look for a label that does not exist on the page
+    is the most likely cause of the misplaced entries, so the prompt uses the printed label plus the row.
+    """
+    m = _BEN_LABEL_RE.match(f["label"])
+    if not m:
+        return f["label"], None
+    lab = m.group(2).strip()
+    if lab.lower().startswith("total"):
+        lab = "TOTAL"
+    return lab, (int(m.group(1)) if m.group(1) else None)
+
+
+def _where(f):
+    lab, row = _printed(f)
+    sec = _section_short(f)
+    if row:
+        return 'section "{}", row {}, box labeled "{}"'.format(sec, row, lab)
+    if lab == "TOTAL":
+        return ('section "{}", the box labeled "TOTAL" (bottom right of that table, under the Percent '
+                'column)'.format(sec))
+    return 'section "{}", box labeled "{}"'.format(sec, lab)
+
+
+def _compact_empties(fields, empty_names, entries):
+    """
+    Short 'leave empty' phrases. The old one-phrase-per-box list ran to 14+ items on a beneficiary
+    form, and the image model wrote stray entries into exactly the boxes the list named. Fold it into:
+    whole sections, whole table rows, and the few single boxes.
+    """
+    filled_secs = {sec for sec, _ in entries}
+    by_sec = {}
+    for nm in empty_names:
+        by_sec.setdefault(_section_title(fields[nm]), []).append(nm)
+    out = []
+    for sec, names in by_sec.items():
+        short = _section_short(fields[names[0]])
+        if sec not in filled_secs:
+            out.append('the whole of section "{}"'.format(short))
+            continue
+        rows, singles = {}, []
+        for nm in names:
+            row = _printed(fields[nm])[1]
+            if row:
+                rows.setdefault(row, []).append(nm)
+            else:
+                singles.append(nm)
+        full_rows = []
+        for r, nms in sorted(rows.items()):
+            # a row counts as fully empty only when every box of that row is on the empty list
+            row_all = [n for n, g in fields.items()
+                       if _section_title(g) == sec and _printed(g)[1] == r]
+            if set(row_all) <= set(nms):
+                full_rows.append(r)
+            else:
+                singles.extend(nms)
+        if full_rows:
+            out.append('section "{}": row{} {} (every box in the row)'.format(
+                short, "s" if len(full_rows) > 1 else "", ", ".join(str(r) for r in full_rows)))
+        for nm in singles:
+            out.append(_where(fields[nm]))
+    return out
+
+
 def build_prompt(kind, values, template, soul="", retry_findings=None):
     title = FORM_TITLES[kind][0].title()
     flat = flatten_values(kind, values)
     fields = template.fields
-    entries, empties, checks = [], [], []
+    entries, empties, checks, empty_names = [], [], [], []
     signature = notary_sig = seal = None
 
     for name, val in flat:
         f = fields.get(name)
         if f is None:
             continue
-        label = 'section "{}", label "{}"'.format(f["section"].split("  ", 1)[-1].strip(), f["label"])
+        label = _where(f)
         t = f["type"]
         if t == "checkbox":
             (checks if val else empties).append('"{}"'.format(f["label"]))
@@ -400,9 +484,29 @@ def build_prompt(kind, values, template, soul="", retry_findings=None):
         elif t == "seal":
             seal = val
         elif val in (None, ""):
-            empties.append(label)
+            empty_names.append(name)
         else:
-            entries.append("- {}: {}".format(label, val))
+            entries.append((_section_title(f), "- {}: {}".format(label, val)))
+
+    # Section by section, top to bottom, with a count per section. Sections with nothing to write
+    # are named as blank: stray ink in empty boxes was the most common failure on the beneficiary form.
+    sec_order, short_of = [], {}
+    for f in fields.values():
+        full = _section_title(f)
+        if full not in sec_order:
+            sec_order.append(full)
+            short_of[full] = _section_short(f)
+    grouped = []
+    for full in sec_order:
+        lines = [e for sec, e in entries if sec == full]
+        if lines:
+            grouped.append('Section "{}" — {} entr{}:\n{}'.format(
+                short_of[full], len(lines), "y" if len(lines) == 1 else "ies", "\n".join(lines)))
+        else:
+            grouped.append('Section "{}" — NO entries: every box in this section stays blank.'.format(
+                short_of[full]))
+    entries_text = "\n\n".join(grouped)
+    n_entries = len(entries)
 
     p = []
     if soul:
@@ -419,7 +523,11 @@ def build_prompt(kind, values, template, soul="", retry_findings=None):
              "3. Every field not listed under ENTRIES must stay completely empty.\n"
              "4. Output the full portrait page with the same proportions as the attached image: header, "
              "every section and the footer must be visible.")
-    p.append("\nENTRIES (printed label -> handwritten text):\n" + "\n".join(entries))
+    p.append("\nENTRIES, section by section from the top (printed label -> handwritten text). Work through "
+             "them in this order and finish each section before starting the next:\n\n" + entries_text)
+    p.append("\nIn total exactly {} boxes get handwritten text (plus the signatures and seal described "
+             "below). Every other box on the page, including unused table rows and the TOTAL boxes of an "
+             "unused table, has no ink at all.".format(n_entries))
     if checks:
         p.append("\nCHECKBOXES: mark ONLY these with one hand-drawn X: " + "; ".join(checks)
                  + ". All other checkboxes stay empty.")
@@ -437,6 +545,21 @@ def build_prompt(kind, values, template, soul="", retry_findings=None):
         notes.append("'Printed Name of Account Holder' is written in plain block-print handwriting, "
                      "NOT cursive.")
     if kind == "beneficiary":
+        _holder = (values.get("account_holder") or "").strip()
+        _fa = (values.get("financial_advisor") or "").strip()
+        if _holder and _fa and _holder != _fa:
+            notes.append("'Account Holder Name (as registered)' holds \"{}\"; 'Financial Advisor' holds "
+                         "\"{}\". They are two different people: never write the advisor's name in the "
+                         "account holder box.".format(_holder, _fa))
+        notes.append("In sections 2 and 3 each TOTAL box sits at the bottom right of its table, under the "
+                     "Percent column, and holds a percentage (for example 100%) or stays empty. A TOTAL box "
+                     "NEVER holds a date, a name or a place.")
+        notes.append("Entries from section 4 and section 5 (dates, the notary's name, the county, the "
+                     "commission number) stay in sections 4 and 5. Never write them into the tables of "
+                     "sections 2 and 3, even if those boxes are empty.")
+        notes.append("'Commission No.' and 'Commission Expires' are the two small boxes at the bottom left of "
+                     "section 5, under the 'Signature of Notary Public' box. The commission number is digits "
+                     "only and never goes in 'On (date)'.")
         notes.append("Section 5 boxes, left to right: 'County' holds a county name; 'On (date)' holds ONLY a date; "
                      "'before me' holds the notary's printed NAME followed by the words Notary Public (letters, "
                      "never a date); 'personally appeared' holds the signer's name. Do not swap them.")
@@ -464,7 +587,7 @@ def build_prompt(kind, values, template, soul="", retry_findings=None):
                      "NOTARY PUBLIC - CALIFORNIA / {} / COMM. # {} / {} COUNTY / EXP. {}."
                      .format((n.get("name") or "").split(",")[0].upper(), n.get("commission_no", ""),
                              (n.get("county") or "").upper(), n.get("commission_expires", "")))
-    empty_lines = list(empties)
+    empty_lines = list(empties) + _compact_empties(fields, empty_names, entries)
     if not signature:
         empty_lines.append("'Signature of Account Holder' box (unsigned)")
     if kind == "beneficiary":
