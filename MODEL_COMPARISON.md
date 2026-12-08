@@ -20,6 +20,11 @@ so we can re-test when Gemma 5 is released.
   -4.3% and 6-month alpha -9.6%, the weakest numbers so far.
 - Gemma 4 misread Venus's "I saw you went to <school>" as a shared affiliation
   ("fellow Titan").
+- Running tally, Gemma 4 FA replies (Nov 18 to Dec 8, four weeks): 14 of 16 YES.
+  Critical replies are starting to appear, so the behavior is not absent, just
+  rarer and later than with DeepSeek:
+  - Dec 1: David Jackson raised the performance lag in his reply.
+  - Dec 8: Betty Peterson declined, citing underperformance (first decline on Gemma 4).
 - Target behavior: a realistic acceptance rate between 0% and 100% that visibly
   depends on the performance data the advisor was shown.
 
@@ -28,6 +33,22 @@ so we can re-test when Gemma 5 is released.
   but are plainer than DeepSeek's: generic subject lines, and one email with no greeting.
 - Debrief: Gemma 4 called a single $119K close on a $195M fund a "huge win";
   DeepSeek's debriefs were better calibrated.
+
+### Orbit (Gemma 4, forms review)
+- Dec 1: Orbit caught every planted form defect, so planted defects were turned off
+  (default rate 0). The review now only sees the image model's natural mistakes.
+- Dec 8: reviewer flagged a missing account-holder signature on an unplanted flaw.
+  It did not flag an empty notary signature box on the same form (the notary's name
+  was written above the box instead). Watch for reviewer misses on unplanted flaws.
+- Note: the form image model (Qwen) is a separate variable from the reviewer model.
+
+## Why Gemma 4 (selection criteria)
+- Open-weight model, so client data does not go to a proprietary vendor that retains
+  or trains on it.
+- Not from a Chinese model maker, for security reasons.
+- Gemma 4 is currently the most promising model that meets both criteria.
+- Expect about a month or more before Gemma 5, so roughly four more weekly data
+  points on Gemma 4 before the re-test.
 
 ## Not a clean comparison (confounders)
 - The prompts changed between the DeepSeek and Gemma runs: full track record added to
@@ -45,3 +66,5 @@ so we can re-test when Gemma 5 is released.
 4. Venus emails: greeting present, specific subject line, Jay hosts, no invented documents.
 5. Venus debriefs: proportionate language for the size of the result.
 6. Venus Week 2: honors the advisor's requested meeting type (call vs in person).
+7. Orbit form review: does it catch unplanted flaws such as empty signature boxes
+   (account holder and notary), not just the first one it finds?
