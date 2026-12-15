@@ -20,11 +20,17 @@ so we can re-test when Gemma 5 is released.
   -4.3% and 6-month alpha -9.6%, the weakest numbers so far.
 - Gemma 4 misread Venus's "I saw you went to <school>" as a shared affiliation
   ("fellow Titan").
-- Running tally, Gemma 4 FA replies (Nov 18 to Dec 8, four weeks): 14 of 16 YES.
+- Running tally, Gemma 4 FA replies (Nov 18 to Dec 15, five weeks): 18 of 21 YES.
   Critical replies are starting to appear, so the behavior is not absent, just
   rarer and later than with DeepSeek:
   - Dec 1: David Jackson raised the performance lag in his reply.
   - Dec 8: Betty Peterson declined, citing underperformance (first decline on Gemma 4).
+  - Dec 15: Raymond Turner declined, citing "the recent performance divergence from the
+    S&P over the last six months" while acknowledging the long-term record, which is the
+    DeepSeek-style weighing of short vs long term. Anthony Cook and Barbara Campbell said
+    yes but referred to "recent performance volatility" / "market volatility". Three of
+    five replies engaged with the performance data (fund then: YTD -1.4% vs S&P +2.4%,
+    6-month -14.1% vs -7.7%, since inception +179.1% vs +134.7%).
 - Target behavior: a realistic acceptance rate between 0% and 100% that visibly
   depends on the performance data the advisor was shown.
 
@@ -34,13 +40,28 @@ so we can re-test when Gemma 5 is released.
 - Debrief: Gemma 4 called a single $119K close on a $195M fund a "huge win";
   DeepSeek's debriefs were better calibrated.
 
+- Dec 15 Venus: first live run of the call-aware Week 2 (Nov 23 change). Advisors who
+  asked for a call got a 30-minute video call; an advisor who offered a call only as a
+  fallback to a game invitation correctly got the game.
+
+### Neptune (DeepSeek reviewer, for reference)
+- Dec 15: 8 of 8 orders approved. Percentages in the rationales checked out except one
+  slip: the LRCX rationale said a sale leaves "$163k of exposure" when 0.35% of the
+  $185.7M portfolio is about $650K. No effect on the decision.
+
 ### Orbit (Gemma 4, forms review)
 - Dec 1: Orbit caught every planted form defect, so planted defects were turned off
   (default rate 0). The review now only sees the image model's natural mistakes.
 - Dec 8: reviewer flagged a missing account-holder signature on an unplanted flaw.
   It did not flag an empty notary signature box on the same form (the notary's name
   was written above the box instead). Watch for reviewer misses on unplanted flaws.
+- Dec 15: Richard Turner's beneficiary form passed on the first Qwen attempt with the v2
+  prompt (v2 beneficiary forms so far: 2 of 3 clean; the miss was an empty signature box).
 - Note: the form image model (Qwen) is a separate variable from the reviewer model.
+- Form image model tests (Dec 8, synthetic forms only): FLUX 3 Image Klein (open weights,
+  about $0.009 per image) rewrote the printed text, misplaced a date and added a stray
+  seal, so Qwen stays for the simulation. Not needed in production, where advisors send a
+  photo of the real form.
 
 ## Why Gemma 4 (selection criteria)
 - Open-weight model, so client data does not go to a proprietary vendor that retains
@@ -49,6 +70,13 @@ so we can re-test when Gemma 5 is released.
 - Gemma 4 is currently the most promising model that meets both criteria.
 - Expect about a month or more before Gemma 5, so roughly four more weekly data
   points on Gemma 4 before the re-test.
+
+## Local hardware notes (Apple machine, as reported Dec 15)
+- Gemma 4 26B MoE runs but has to swap memory, at about 1 token/second.
+- Gemma 4 12B QAT runs well, at about 14 tokens/second.
+- Gemma 4 E2B on the Jetson was the original starting point.
+- Open question for the Gemma 5 test: which size/quantization is realistic to run
+  locally, since the OpenRouter-hosted run is not the privacy end state.
 
 ## Not a clean comparison (confounders)
 - The prompts changed between the DeepSeek and Gemma runs: full track record added to
