@@ -24,11 +24,13 @@ so we can re-test when Gemma 5 is released.
   -4.3% and 6-month alpha -9.6%, the weakest numbers so far.
 - Gemma 4 misread Venus's "I saw you went to <school>" as a shared affiliation
   ("fellow Titan").
-- Running tally, Gemma 4 FA replies (Nov 18 to Dec 15, five weeks): 18 of 21 YES.
+- Running tally, Gemma 4 FA replies (Nov 18 to Dec 28, seven weekly runs): 27 of 31 YES,
+  counted from venus/fa_responses/ on Dec 28. The four NOs: Nov 23 (reason not recorded
+  here), Dec 8, Dec 15, Dec 28 (the last three all cited recent performance).
   Critical replies are starting to appear, so the behavior is not absent, just
   rarer and later than with DeepSeek:
   - Dec 1: David Jackson raised the performance lag in his reply.
-  - Dec 8: Betty Peterson declined, citing underperformance (first decline on Gemma 4).
+  - Dec 8: Betty Peterson declined, citing underperformance (first decline known to cite performance).
   - Dec 15: Raymond Turner declined, citing "the recent performance divergence from the
     S&P over the last six months" while acknowledging the long-term record, which is the
     DeepSeek-style weighing of short vs long term. Anthony Cook and Barbara Campbell said
@@ -36,8 +38,18 @@ so we can re-test when Gemma 5 is released.
     five replies engaged with the performance data (fund then: YTD -1.4% vs S&P +2.4%,
     6-month -14.1% vs -7.7%, since inception +179.1% vs +134.7%).
   - Dec 28: Christine Lewis declined, "especially given the recent performance lag" (third
-    performance-based decline on Gemma 4). Four of five said yes. Not seen: the Dec 21 week,
-    so the running tally above stops at Dec 15 until those results are added.
+    performance-based decline on Gemma 4). Four of five said yes.
+  - Dec 21: five of five said yes, no declines (one close from five meetings).
+  - The Venus dashboard totals (36 emails, 31 yes, 5 declined) cover only part of the
+    outbox and are not comparable to this count; fa_responses/ is the source.
+- Acceptance by run date, from fa_responses/ (YES/NO only; "ACK" entries are not pitch
+  decisions and are excluded). Fill in the model that ran each date.
+  - Jun 18 to Oct 20 (13 runs): 66 YES, 1 NO (99% YES). Near-unconditional acceptance.
+  - Oct 27: 0 YES, 4 NO. Nov 3: 2 YES, 2 NO. Nov 11: 4 YES, 1 NO (the Nov 11 run output
+    listed two of five declining; the file shows one NO, unreconciled).
+  - Nov 18 to Dec 28 (Gemma 4): 27 YES, 4 NO (87% YES).
+  - If Oct 27 to Nov 11 were all DeepSeek, that is 6 of 13 YES (46%) against 87% for
+    Gemma 4. Prompts changed in between, so this is not a clean model comparison.
 - Target behavior: a realistic acceptance rate between 0% and 100% that visibly
   depends on the performance data the advisor was shown.
 
