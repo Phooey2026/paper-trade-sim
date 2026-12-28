@@ -24,7 +24,7 @@ from datetime import datetime
 
 # ── Configuration ──────────────────────────────────────────────────────────
 OLLAMA_URL   = "http://localhost:11434/api/chat"
-DEFAULT_MODEL = "gemma4:12b-it-qat"
+DEFAULT_MODEL = "gemma4:e4b"
 DEFAULT_CTX   = 65536
 DEFAULT_TIMEOUT = 420  # seconds — generous for longer prompts on 12b model
 
