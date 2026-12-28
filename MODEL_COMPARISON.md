@@ -7,6 +7,10 @@ so we can re-test when Gemma 5 is released.
 - Through Nov 11: `fa` and `venus` on DeepSeek v4.1.
 - Nov 18: `fa` and `venus` switched to Gemma 4 (same model as `orbit`), to get a
   baseline for the Gemma 5 comparison.
+- Dec 28: the pipeline moved from the Jetson Orin Nano to a Dell Inspiron 16 (Python 3.14
+  venv). Hermes profiles on Dec 28: fa, venus and orbit on google/gemma-4-26b-a4b-it;
+  form_agent on qwen/qwen-image-3-pro; jupiter on deepseek/deepseek-v4.1-flash; neptune,
+  mercury, nova, atlas and default on z-ai/glm-5.3-flash.
 - Next: when Gemma 5 is available, switch `fa` and `venus` (and optionally `orbit`) to it.
 
 ## Observed: DeepSeek v4.1 > Gemma 4
@@ -31,23 +35,40 @@ so we can re-test when Gemma 5 is released.
     yes but referred to "recent performance volatility" / "market volatility". Three of
     five replies engaged with the performance data (fund then: YTD -1.4% vs S&P +2.4%,
     6-month -14.1% vs -7.7%, since inception +179.1% vs +134.7%).
+  - Dec 28: Christine Lewis declined, "especially given the recent performance lag" (third
+    performance-based decline on Gemma 4). Four of five said yes. Not seen: the Dec 21 week,
+    so the running tally above stops at Dec 15 until those results are added.
 - Target behavior: a realistic acceptance rate between 0% and 100% that visibly
   depends on the performance data the advisor was shown.
 
 ### Venus (writing quality)
+- Dec 28 Gemma 4 slips: (1) one email had no greeting (Stephanie Johnson; also seen on
+  Nov 18), (2) an email offered "a Dodgers game" in January when the prompt said the Dodgers
+  had no home game, (3) an advisor replied "Hi Jay" to an email written by Venus.
+  Prompt fixes added (greeting rule, NO GAME AVAILABLE line): check whether they hold.
+- Dec 28 Venus Week 2 bug (code, not model): an advisor who accepted a game by naming the
+  visiting team ("the Celtics game on January 7th") and mentioned coffee "as well" was
+  scheduled for coffee. Fixed by matching accepted games on date or opponent. Also fixed
+  substring keyword matching ("trailing" read as hiking, "skills" as skiing).
 - Gemma 4 emails follow the Week 1 rules (Jay hosts, no "Jay here", no "fellow ...")
   but are plainer than DeepSeek's: generic subject lines, and one email with no greeting.
 - Debrief: Gemma 4 called a single $119K close on a $195M fund a "huge win";
   DeepSeek's debriefs were better calibrated.
 
+- Dec 28 Venus (live): Elizabeth Jackson and Paul Richardson mentioned a call as well as a game
+  and correctly got the game; no advisor asked for a call-only meeting that week.
 - Dec 15 Venus: first live run of the call-aware Week 2 (Nov 23 change). Advisors who
   asked for a call got a 30-minute video call; an advisor who offered a call only as a
   fallback to a game invitation correctly got the game.
 
-### Neptune (DeepSeek reviewer, for reference)
+### Neptune (reviewer, for reference)
 - Dec 15: 8 of 8 orders approved. Percentages in the rationales checked out except one
   slip: the LRCX rationale said a sale leaves "$163k of exposure" when 0.35% of the
   $185.7M portfolio is about $650K. No effect on the decision.
+- Dec 28: 4 of 4 BUYs approved; every cash percentage and position weight in the rationales
+  checked out. Model note: the Dec 28 profile list shows neptune on z-ai/glm-5.3-flash. The
+  model used on Dec 15 and earlier was not confirmed, so treat the Dec 15 slip as "Neptune
+  reviewer model, unconfirmed" until the switch date is known.
 
 ### Orbit (Gemma 4, forms review)
 - Dec 1: Orbit caught every planted form defect, so planted defects were turned off
@@ -71,7 +92,7 @@ so we can re-test when Gemma 5 is released.
 - Expect about a month or more before Gemma 5, so roughly four more weekly data
   points on Gemma 4 before the re-test.
 
-## Local hardware notes (Apple machine, as reported Dec 15)
+## Local hardware notes (Mac Mini M4, 16GB RAM, as reported Dec 15)
 - Gemma 4 26B MoE runs but has to swap memory, at about 1 token/second.
 - Gemma 4 12B QAT runs well, at about 14 tokens/second.
 - Gemma 4 E2B on the Jetson was the original starting point.

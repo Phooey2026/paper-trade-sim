@@ -173,15 +173,25 @@ def build_venus_prompt(prospect):
     # than one team; when they do, the LLM is told it only needs to lean on
     # whichever hook feels most natural, not list all of them.
     hook_blocks = []
+    idle_teams = []          # followed teams with NO home game coming up (off-season, or nothing in 30 days)
     for hook in sports_hooks:
         next_home = hook["upcoming"].get("next_home")
         if not next_home:
+            idle_teams.append(hook.get("team_name") or hook.get("team_code") or "their team")
             continue
         home_games = hook["upcoming"].get("home_games", [])[:3]
         hook_blocks.append(
             f"{hook['interest_tag'].upper()} HOOK: {fa['first_name']} is a fan of the {hook['team_name']}.\n"
             f"Upcoming home games:\n" + "\n".join('  - ' + g['label'] for g in home_games)
         )
+
+    # A team with no game coming up is not something Jay can host. Gemma 4 offered "a Dodgers game" in
+    # January because the strategy notes mention the team; say plainly that there is no such game.
+    idle_note = ""
+    if idle_teams:
+        idle_note = ("\n\nNO GAME AVAILABLE for: " + ", ".join(idle_teams) + ". You may mention that "
+                     f"{fa['first_name']} is a fan, but do NOT offer, suggest or hint at a game, tickets or "
+                     "an outing for that team.")
 
     if hook_blocks:
         sports_context = "\n\n".join(hook_blocks)
@@ -191,8 +201,9 @@ def build_venus_prompt(prospect):
                 "pick whichever hook feels most natural to reference, you don't need to mention all of them."
             )
         sports_context += f"\nObsidian Capital has the tickets and Jay would love to take {fa['first_name']} to the game. Use this as a relationship hook if relevant."
+        sports_context += idle_note
     else:
-        sports_context = "No live sports hook for this FA right now (no upcoming home game on file)."
+        sports_context = "No live sports hook for this FA right now (no upcoming home game on file)." + idle_note
 
     ytd    = perf["ytd"]
     one_yr = perf["one_year"]
@@ -236,6 +247,7 @@ WHO'S WHO:
 - Never imply a prior relationship or past work with {fa['first_name']}. The only connection you may mention is the warm introduction, if one is listed below.
 
 WRITING STYLE:
+- Open with a greeting on its own line: "Hi <first name of the person you are writing to>," (the assistant's name if you are writing to an assistant, otherwise the advisor's).
 - Casual but professional. Think of how a savvy wholesaler writes — not a corporate robot.
 - Short: 4-6 sentences max. No walls of text.
 - Personal: reference their interests, an upcoming game for their team, or a mutual connection.

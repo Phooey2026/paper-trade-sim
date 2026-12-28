@@ -451,8 +451,21 @@ def execute_trade(order, holdings, verbose=False):
         if not price:
             try:
                 import yfinance as yf
-                info = yf.Ticker(ticker).fast_info
-                price = getattr(info, 'last_price', None) or getattr(info, 'previous_close', None)
+                import warnings
+                tk = yf.Ticker(ticker)
+                price = None
+                try:                                    # history() is not deprecated; fast_info is, and may vanish
+                    hist = tk.history(period="5d")
+                    closes = hist["Close"].dropna() if len(hist) else []
+                    if len(closes):
+                        price = float(closes.iloc[-1])
+                except Exception:
+                    price = None
+                if not price:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", DeprecationWarning)
+                        info = tk.fast_info
+                        price = getattr(info, 'last_price', None) or getattr(info, 'previous_close', None)
                 if price:
                     print(f"  📡 Fetched {ticker} price via yfinance: ${float(price):.2f}")
             except Exception:

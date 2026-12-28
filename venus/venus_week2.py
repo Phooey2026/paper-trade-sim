@@ -86,7 +86,62 @@ _OTHER_ACTIVITY_KEYWORDS = [
 ]
 
 
-def _detect_activity_in_text(text, fa=None, live_team_codes=None):
+def _kw_in(text_lower, kw):
+    """Whole-word keyword match. Plain substring matching read "trailing returns" as Hiking
+    ("trail"), "skills" as Skiing ("ski") and "dashboard" as Surfing ("board")."""
+    return re.search(r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])", text_lower) is not None
+
+
+# Opponent nicknames, so "the Celtics game" can be tied to the live Lakers-vs-BOS hook even though
+# the advisor named the visiting team, not the one she follows.
+_OPPONENT_NAMES = {
+    "BOS": ["celtics"], "BKN": ["nets"], "NYK": ["knicks"], "PHI": ["76ers", "sixers", "eagles", "phillies"],
+    "TOR": ["raptors", "blue jays"], "CHI": ["bulls", "bears", "cubs", "white sox"], "CLE": ["cavaliers", "cavs", "browns", "guardians"],
+    "DET": ["pistons", "lions", "tigers"], "IND": ["pacers", "colts"], "MIL": ["bucks", "brewers"],
+    "ATL": ["hawks", "falcons", "braves"], "CHA": ["hornets"], "MIA": ["heat", "dolphins", "marlins"],
+    "ORL": ["magic"], "WAS": ["wizards", "commanders", "nationals"], "DEN": ["nuggets", "broncos", "rockies"],
+    "MIN": ["timberwolves", "wolves", "vikings", "twins"], "OKC": ["thunder"], "POR": ["trail blazers", "blazers"],
+    "UTA": ["jazz"], "DAL": ["mavericks", "mavs", "cowboys"], "HOU": ["rockets", "texans", "astros"],
+    "MEM": ["grizzlies"], "NOP": ["pelicans"], "SAS": ["spurs"], "PHX": ["suns", "diamondbacks"],
+    "SEA": ["seahawks", "mariners"], "KC": ["chiefs", "royals"], "BUF": ["bills"], "BAL": ["ravens", "orioles"],
+    "CIN": ["bengals", "reds"], "PIT": ["steelers", "pirates"], "TEN": ["titans"], "JAX": ["jaguars"],
+    "LV": ["raiders"], "NYG": ["giants"], "NYJ": ["jets"], "NE": ["patriots"], "GB": ["packers"],
+    "NO": ["saints"], "TB": ["buccaneers", "bucs", "lightning", "rays"], "CAR": ["panthers"], "ARI": ["cardinals", "diamondbacks"],
+    "STL": ["cardinals"], "LAD": ["dodgers"], "SF": ["49ers", "niners"], "SFG": ["giants"], "SDP": ["padres"], "LAA": ["angels"],
+    "LAL": ["lakers"], "LAC": ["clippers", "chargers"], "LAR": ["rams"], "GSW": ["warriors"], "SAC": ["kings"],
+}
+_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+_GAME_WORD_RE = re.compile(r"\b(game|games|tickets|match|matchup|tip-?off|kick-?off|stadium|arena)\b", re.I)
+
+
+def _game_named_in_text(text_lower, live_hooks):
+    """
+    The advisor accepted a specific live game without naming a team they follow, e.g. "I'd love to join Jay for
+    the Celtics game on January 7th". Match it to a live hook by the game's date or the opponent's nickname
+    (and require a game word, so "coffee on January 7th" is not read as the game).
+    Returns {"activity", "league", "team_code"} or None.
+    """
+    if not live_hooks or not _GAME_WORD_RE.search(text_lower):
+        return None
+    for h in live_hooks:
+        nh = (h.get("upcoming") or {}).get("next_home")
+        game_date, _, _ = _parse_game_date_time(nh)
+        hit = False
+        if game_date:
+            mon, day = _MONTHS[game_date.month - 1], game_date.day
+            pats = [r"\b%s %d(?:st|nd|rd|th)?\b" % (mon, day),
+                    r"\b%s\.? %d(?:st|nd|rd|th)?\b" % (mon[:3], day),
+                    r"\b%d/%d\b" % (game_date.month, day)]
+            hit = any(re.search(p, text_lower) for p in pats)
+        if not hit and isinstance(nh, dict):
+            opp = str(nh.get("opponent") or "").upper()
+            hit = any(_kw_in(text_lower, n) for n in _OPPONENT_NAMES.get(opp, []))
+        if hit:
+            return {"activity": h["interest_tag"], "league": h["league"], "team_code": h["team_code"]}
+    return None
+
+
+def _detect_activity_in_text(text, fa=None, live_team_codes=None, live_hooks=None):
     """
     Scan email text for a specific activity already discussed.
     Returns {"activity": ..., "league": ... or None, "team_code": ... or None}
@@ -110,21 +165,26 @@ def _detect_activity_in_text(text, fa=None, live_team_codes=None):
     text_lower = text.lower()
 
     for activity, league, team_code, keywords in _SPORT_TEAM_KEYWORDS:
-        if any(kw in text_lower for kw in keywords):
+        if any(_kw_in(text_lower, kw) for kw in keywords):
             if live_team_codes is not None and (league, team_code) not in live_team_codes:
                 continue  # mentioned, but no live game — not a real hook to confirm
             return {"activity": activity, "league": league, "team_code": team_code}
 
     for activity, league, keywords in _SPORT_GENERIC_KEYWORDS:
-        if any(kw in text_lower for kw in keywords):
+        if any(_kw_in(text_lower, kw) for kw in keywords):
             team_code = (fa or {}).get(f"{league}_team")
             if team_code:
                 if live_team_codes is not None and (league, team_code) not in live_team_codes:
                     continue
                 return {"activity": activity, "league": league, "team_code": team_code}
 
+    # An accepted game named by date or opponent beats a passing "coffee as well".
+    named = _game_named_in_text(text_lower, live_hooks)
+    if named:
+        return named
+
     for activity, keywords in _OTHER_ACTIVITY_KEYWORDS:
-        if any(kw in text_lower for kw in keywords):
+        if any(_kw_in(text_lower, kw) for kw in keywords):
             return {"activity": activity, "league": None, "team_code": None}
 
     return None
@@ -404,8 +464,8 @@ def select_activity_and_venue(fa, venues, sports_hooks=None, email_record=None, 
         week1_body  = email_record.get("body", "")
         fa_reply    = email_record.get("response_body", "")
         # Check FA reply first (stronger signal — they responded to it)
-        discussed = (_detect_activity_in_text(fa_reply, fa, live_team_codes)
-                     or _detect_activity_in_text(week1_body, fa, live_team_codes))
+        discussed = (_detect_activity_in_text(fa_reply, fa, live_team_codes, live_hooks)
+                     or _detect_activity_in_text(week1_body, fa, live_team_codes, live_hooks))
         if discussed:
             act = discussed["activity"]
             outdoor_venues = venues.get("outdoor_activities", {})
